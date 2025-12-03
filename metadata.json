@@ -1,0 +1,5 @@
+{
+  "name": "NailStudio AI",
+  "description": "Virtual nail art try-on experience using Gemini Nano Banana (Flash Image) to visualize different nail designs on your own hands.",
+  "requestFramePermissions": []
+}
