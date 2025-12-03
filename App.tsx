@@ -42,6 +42,13 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const referenceInputRef = useRef<HTMLInputElement>(null);
 
+  // Horizontal scroll logic
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isDown, setIsDown] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const isDraggingRef = useRef(false);
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -109,6 +116,41 @@ export default function App() {
     } finally {
       setLoadingState('idle');
     }
+  };
+
+  // --- Scroll Handlers ---
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollContainerRef.current) return;
+    setIsDown(true);
+    setStartX(e.pageX - scrollContainerRef.current.offsetLeft);
+    setScrollLeft(scrollContainerRef.current.scrollLeft);
+    isDraggingRef.current = false;
+  };
+
+  const handleMouseLeave = () => {
+    setIsDown(false);
+  };
+
+  const handleMouseUp = () => {
+    setIsDown(false);
+    // Reset dragging flag after a short delay to allow click handlers to fire correctly
+    setTimeout(() => {
+        isDraggingRef.current = false;
+    }, 0);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDown || !scrollContainerRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollContainerRef.current.offsetLeft;
+    const walk = (x - startX) * 2; // Speed multiplier
+    
+    // Consider it a drag if moved more than 5 pixels
+    if (Math.abs(walk) > 5) {
+        isDraggingRef.current = true;
+    }
+    
+    scrollContainerRef.current.scrollLeft = scrollLeft - walk;
   };
 
   return (
@@ -242,11 +284,25 @@ export default function App() {
                   <span className="text-[10px] font-bold text-white bg-red-600 px-1.5 py-0.5 rounded-full animate-pulse">LIVE</span>
                 </div>
                 
-                <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar snap-x snap-mandatory px-1">
+                <div 
+                  ref={scrollContainerRef}
+                  className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar snap-x snap-proximity px-1 cursor-grab active:cursor-grabbing select-none"
+                  onMouseDown={handleMouseDown}
+                  onMouseLeave={handleMouseLeave}
+                  onMouseUp={handleMouseUp}
+                  onMouseMove={handleMouseMove}
+                >
                   
                   {/* Upload Reference Button */}
                   <button
-                     onClick={() => referenceInputRef.current?.click()}
+                     onClick={(e) => {
+                        if (isDraggingRef.current) {
+                           e.preventDefault();
+                           e.stopPropagation();
+                           return;
+                        }
+                        referenceInputRef.current?.click();
+                     }}
                      className={`group flex-shrink-0 flex flex-col items-center gap-2 transition-all snap-start select-none ${
                         selectedDesign.id === 'custom-upload' ? 'opacity-100 scale-105' : 'opacity-70 hover:opacity-100'
                      }`}
@@ -285,7 +341,14 @@ export default function App() {
                   {NAIL_DESIGNS.map((design) => (
                     <button
                       key={design.id}
-                      onClick={() => setSelectedDesign(design)}
+                      onClick={(e) => {
+                        if (isDraggingRef.current) {
+                           e.preventDefault();
+                           e.stopPropagation();
+                           return;
+                        }
+                        setSelectedDesign(design);
+                      }}
                       className={`group flex-shrink-0 flex flex-col items-center gap-2 transition-all snap-start select-none ${
                         selectedDesign.id === design.id ? 'opacity-100 scale-105' : 'opacity-70 hover:opacity-100'
                       }`}
